@@ -1,7 +1,7 @@
 """Review verdicts from Coda, kept for SEAM's calibration.
 
 Readers of Coda's Review Suggestions card judge SEAM's merge suggestions --
-accept, reject, ends, unsure -- and, if they opt in, each verdict is posted here, with
+accept, reject, ends, unsure, ignore -- and, if they opt in, each verdict is posted here, with
 ``auto-accepted`` for a piece Coda's Auto-extend accepted and Submit merged unjudged. SEAM
 reads them back through the export to refit how often a suggestion at a given
 score is right. Coda's side and the decisions behind it are in Coda's
@@ -487,10 +487,11 @@ class Record(BaseModel):
     shown: Optional[bool] = None
     organelle: Optional[bool] = None
     # `reject` is a wrong continuation, `ends` a candidate rejected because the neuron ends at
-    # this tip, `cleared` a verdict taken back. `auto-accepted` is not a reader's verdict: Coda's
-    # Auto-extend accepted the candidate on SEAM's own cutoff, and the reader let Submit merge it
-    # without judging it. Never a human label -- a fit must not count it as one.
-    verdict: Literal["accept", "reject", "ends", "unsure", "cleared", "auto-accepted"]
+    # this tip, `ignore` the right continuation left unmerged because the neuron holds a false
+    # merge it would extend, `cleared` a verdict taken back. `auto-accepted` is not a reader's
+    # verdict: Coda's Auto-extend accepted the candidate on SEAM's own cutoff, and the reader let
+    # Submit merge it without judging it. Never a human label -- a fit must not count it as one.
+    verdict: Literal["accept", "reject", "ends", "unsure", "ignore", "cleared", "auto-accepted"]
     at: datetime
     searched_at: Optional[datetime] = None
     coda: Optional[str] = Field(default=None, max_length=64)
