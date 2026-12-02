@@ -358,6 +358,12 @@ def test_a_piece_auto_extend_accepted_is_a_record_of_its_own():
     assert export()[0]["verdict"] == "auto-accepted"
 
 
+def test_a_candidate_ranked_above_an_accept_is_a_record_of_its_own():
+    token = session()
+    assert post([record(verdict="auto-rejected")], token).status_code == 200
+    assert export()[0]["verdict"] == "auto-rejected"
+
+
 def test_a_cleared_verdict_is_a_record():
     token = session()
     assert post([record(verdict="cleared")], token).status_code == 200

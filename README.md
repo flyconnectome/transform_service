@@ -358,7 +358,12 @@ that, an answer gets a 429 and its challenge is not spent.
 
 A verdict is `accept`, `reject` (a wrong continuation), `ends` (rejected because
 the neuron ends at this tip), `unsure`, or `ignore` (the right continuation, left
-unmerged because the neuron holds a false merge it would extend). Records are append-only: a changed mind
+unmerged because the neuron holds a false merge it would extend). Two more are
+Coda's, never a reader's, and a fit counting human labels leaves them out:
+`auto-accepted` (a piece Coda's Auto-extend accepted on SEAM's cutoff and Submit
+merged unjudged) and `auto-rejected` (an unjudged candidate ranked above one the
+reader accepted at the same tip; sent with that accept, with the same `at`, and a
+reader's own verdict on the candidate outranks it, whichever is newer). Records are append-only: a changed mind
 is a newer record (`cleared` when a reader takes a verdict back). A verdict is
 about a piece for a neuron, not about one tip: the card shows it on every tip
 the piece is listed at, so the latest record for a `neuron` and `candidate`
