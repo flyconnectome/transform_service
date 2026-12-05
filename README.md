@@ -372,6 +372,17 @@ post is not counted twice. A batch with one bad record is refused whole, and
 the error names the record's index and field. The fields are listed on
 `Record` in `app/verdicts.py`.
 
+Coda's Review Orphans sends records too, marked `context: "orphan"`: one per
+link of a chain it merged into its parent (`accept`, with `auto-rejected` for
+the candidates ranked above the link at the same end), and `reject` for a
+rejected chain of one link (a longer chain's reject does not say which link was
+wrong, and is not sent; taking such a reject back sends `cleared`). `piece` is
+the piece whose end was searched, `candidate` the piece found there, and
+`neuron` the orphan the chain grows from -- never the parent, so the latest
+record per `neuron` and `candidate` still names one pair. An orphan's end is a
+fragment's end, not a neuron's tip: never fit the two as one. Proofread Merges' records carry no `context`. A store made
+before the field gains its column on first use.
+
 Three environment variables, set in `gunicorn_start`:
 
 - `VERDICT_SECRET` signs challenges and sessions. Unset, nothing is collected

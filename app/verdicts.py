@@ -80,7 +80,8 @@ CREATE TABLE IF NOT EXISTS verdicts (
     searched_at TEXT,
     coda        TEXT,
     name        TEXT,
-    email       TEXT
+    email       TEXT,
+    context     TEXT
 );
 CREATE INDEX IF NOT EXISTS verdicts_received ON verdicts (datastack, received_at);
 CREATE TABLE IF NOT EXISTS used_nonces (
@@ -88,6 +89,10 @@ CREATE TABLE IF NOT EXISTS used_nonces (
     expires REAL NOT NULL
 );
 """
+
+# Columns added to `verdicts` after it was first made, in the order added: `_connect` adds the
+# missing ones to a store from before.
+_ADDED_COLUMNS = (("context", "TEXT"),)
 
 # Rows per step of the export's stream.
 _EXPORT_BATCH = 1000
@@ -122,6 +127,20 @@ def _connect(across_threads=False):
                 except sqlite3.OperationalError:
                     pass
                 conn.executescript(_SCHEMA)
+                # Columns added since the table was first made: a store from before keeps its
+                # rows, and those rows read as the column's empty value.
+                held = {row[1] for row in conn.execute("PRAGMA table_info(verdicts)")}
+                for name, kind in _ADDED_COLUMNS:
+                    if name in held:
+                        continue
+                    try:
+                        conn.execute("ALTER TABLE verdicts ADD COLUMN {} {}".format(name, kind))
+                    except sqlite3.OperationalError:
+                        # Another worker added it between our look and our change: each worker
+                        # makes the schema once, and they all start together after a deploy.
+                        again = {row[1] for row in conn.execute("PRAGMA table_info(verdicts)")}
+                        if name not in again:
+                            raise
                 conn.commit()
             _schema_ready.add(path)
     return closing(sqlite3.connect(path, timeout=30.0, check_same_thread=not across_threads))
@@ -509,6 +528,11 @@ class Record(BaseModel):
     at: datetime
     searched_at: Optional[datetime] = None
     coda: Optional[str] = Field(default=None, max_length=64)
+    # Which review the record came from, where it is not Proofread Merges': "orphan" is a link of
+    # a chain Coda's Review Orphans merged (or a reader rejected, one link long). An orphan's end
+    # is a fragment's end, searched with the chain read as one object -- not a neuron's tip -- so a
+    # fit never mixes the two. Absent on Proofread Merges' records, older ones included.
+    context: Optional[Literal["orphan"]] = None
     name: Optional[str] = Field(default=None, max_length=200)
     email: Optional[str] = Field(default=None, max_length=320)
 

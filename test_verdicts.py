@@ -436,3 +436,65 @@ def test_an_empty_pool_says_so(monkeypatch):
     with pytest.raises(verdicts.HTTPException) as refused:
         pool.take(STACK)
     assert refused.value.status_code == 503
+
+
+# --- Review Orphans' records ---------------------------------------------------
+
+
+def test_an_orphan_record_is_kept_with_its_context():
+    token = session()
+    assert post([record(context="orphan"), record()], token).status_code == 200
+    rows = export()
+    assert [row["context"] for row in rows] == ["orphan", None]
+
+
+def test_an_unknown_context_is_refused():
+    token = session()
+    response = post([record(context="proofread")], token)
+    assert response.status_code == 422
+    assert export() == []
+
+
+def test_a_store_from_before_gains_the_context_column_and_keeps_its_rows(tmp_path, monkeypatch):
+    import sqlite3
+
+    path = str(tmp_path / "old.sqlite")
+    columns = [name for name in verdicts._COLUMNS if name != "context"]
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE verdicts ({})".format(", ".join(columns)))
+    old = {**record(), "datastack": STACK, "session": "s", "received_at": "2026-11-18T14:09:05Z"}
+    conn.execute(
+        "INSERT INTO verdicts VALUES ({})".format(", ".join("?" * len(columns))),
+        [old[name] for name in columns],
+    )
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(config, "VERDICTS_DB_PATH", path)
+    rows = export()
+    assert [row["id"] for row in rows] == [old["id"]]
+    assert rows[0]["context"] is None
+
+
+def test_a_column_another_worker_added_meanwhile_is_no_error(tmp_path, monkeypatch):
+    path = str(tmp_path / "raced.sqlite")
+    monkeypatch.setattr(config, "VERDICTS_DB_PATH", path)
+    export()  # made, with the column
+    # A second worker that looked before the column was there: its change finds it made.
+    verdicts._schema_ready.discard(path)
+    real = verdicts.sqlite3.connect
+
+    class Stale:
+        def __init__(self, conn):
+            self.conn = conn
+
+        def execute(self, sql, *args):
+            if sql.startswith("PRAGMA table_info") and not getattr(self, "looked", False):
+                self.looked = True
+                return iter([(0, "id")])
+            return self.conn.execute(sql, *args)
+
+        def __getattr__(self, name):
+            return getattr(self.conn, name)
+
+    monkeypatch.setattr(verdicts.sqlite3, "connect", lambda *a, **k: Stale(real(*a, **k)))
+    export()
